@@ -4,3 +4,18 @@ __pycache__/
 
 # Virtual environment
 myenv/
+
+# Django
+db.sqlite3
+media/
+staticfiles/
+
+# IDEs
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# Bytecode / caches
+*.pyc
+*.pyo

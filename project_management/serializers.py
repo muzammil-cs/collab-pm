@@ -1,13 +1,11 @@
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
-from .models import Comment, Document, Project, Task, User
+from .models import Comment, Document, Notification, Project, Task, TimelineEvent, User
 
 
 class UserRegisterSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(
-        write_only=True, required=True, validators=[validate_password]
-    )
+    password = serializers.CharField(write_only=True, required=True, validators=[validate_password])
     password2 = serializers.CharField(write_only=True, required=True)
 
     class Meta:
@@ -16,9 +14,7 @@ class UserRegisterSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         if attrs["password"] != attrs["password2"]:
-            raise serializers.ValidationError(
-                {"password": "Password fields didn’t match."}
-            )
+            raise serializers.ValidationError({"password": "Password fields didn’t match."})
         return attrs
 
     def create(self, validated_data):
@@ -37,9 +33,7 @@ class ProjectSerializer(serializers.ModelSerializer):
 
 class TaskSerializer(serializers.ModelSerializer):
     project = serializers.PrimaryKeyRelatedField(queryset=Project.objects.all())
-    assigned_to = serializers.PrimaryKeyRelatedField(
-        queryset=User.objects.all(), required=False, allow_null=True
-    )
+    assigned_to = serializers.PrimaryKeyRelatedField(queryset=User.objects.all(), required=False, allow_null=True)
 
     class Meta:
         model = Task
@@ -69,3 +63,21 @@ class CommentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Comment
         fields = ["id", "project", "task", "author", "content", "created_at"]
+
+
+class TimelineEventSerializer(serializers.ModelSerializer):
+    actor = serializers.ReadOnlyField(source="actor.username")
+
+    class Meta:
+        model = TimelineEvent
+        fields = ["id", "project", "actor", "verb", "description", "task", "comment", "document", "created_at"]
+
+
+class NotificationSerializer(serializers.ModelSerializer):
+    actor = serializers.ReadOnlyField(source="actor.username")
+    recipient = serializers.ReadOnlyField(source="recipient.username")
+
+    class Meta:
+        model = Notification
+        fields = ["id", "recipient", "actor", "project", "verb", "description", "url", "read", "created_at"]
+        read_only_fields = ["recipient", "actor", "created_at"]

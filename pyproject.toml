@@ -1,5 +1,5 @@
 [tool.black]
-line-length = 88
+line-length = 120
 target-version = ['py310']  # your Python version
 exclude = '''
 /(
@@ -12,7 +12,7 @@ exclude = '''
 
 [tool.isort]
 profile = "black"
-line_length = 88
+line_length = 120
 known_first_party = "project_management"  # replace with your main app name(s), comma separated if multiple
 multi_line_output = 3
 include_trailing_comma = true

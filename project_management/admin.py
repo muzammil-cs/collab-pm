@@ -1,5 +1,6 @@
 from django.contrib import admin
-from .models import Project, Task, Document, Comment, User
+
+from .models import Comment, Document, Project, Task, User
 
 # Register your models here.
 admin.site.register(Project)

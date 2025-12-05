@@ -6,9 +6,11 @@ from .views import (
     CommentViewSet,
     DocumentViewSet,
     LogoutView,
+    NotificationViewSet,
     ProjectViewSet,
     RegisterView,
     TaskViewSet,
+    TimelineViewSet,
 )
 
 router = DefaultRouter()
@@ -16,6 +18,8 @@ router.register("projects", ProjectViewSet, basename="projects")
 router.register("tasks", TaskViewSet, basename="tasks")
 router.register("documents", DocumentViewSet, basename="documents")
 router.register("comments", CommentViewSet, basename="comments")
+router.register("notifications", NotificationViewSet, basename="notifications")
+router.register("timeline", TimelineViewSet, basename="timeline")
 urlpatterns = [
     path("register/", RegisterView.as_view(), name="register"),
     path("login/", TokenObtainPairView.as_view(), name="login"),

@@ -7,9 +7,7 @@ class IsProjectMemberOrReadOnly(permissions.BasePermission):
         user = request.user
         project = obj.project
         return user.is_authenticated and (
-            obj.uploaded_by == user
-            or user == project.owner
-            or user in project.members.all()
+            obj.uploaded_by == user or user == project.owner or user in project.members.all()
         )
 
 
@@ -19,10 +17,6 @@ class IsTaskRelatedProjectMemberOrManager(permissions.BasePermission):
         user = request.user
         project = obj.project
         if request.method in permissions.SAFE_METHODS:
-            return user.is_authenticated and (
-                project.owner == user or user in project.members.all()
-            )
+            return user.is_authenticated and (project.owner == user or user in project.members.all())
 
-        return user.is_authenticated and (
-            project.owner == user or getattr(user, "is_manager", False)
-        )
+        return user.is_authenticated and (project.owner == user or getattr(user, "is_manager", False))

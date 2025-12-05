@@ -6,13 +6,15 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from .models import Comment, Document, Project, Task, User
+from .models import Comment, Document, Notification, Project, Task, TimelineEvent, User
 from .permissions import IsProjectMemberOrReadOnly, IsTaskRelatedProjectMemberOrManager
 from .serializers import (
     CommentSerializer,
     DocumentSerializer,
+    NotificationSerializer,
     ProjectSerializer,
     TaskSerializer,
+    TimelineEventSerializer,
     UserRegisterSerializer,
 )
 
@@ -44,9 +46,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return Project.objects.filter(owner=self.request.user) | Project.objects.filter(
-            members=self.request.user
-        )
+        return Project.objects.filter(owner=self.request.user) | Project.objects.filter(members=self.request.user)
 
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
@@ -57,9 +57,9 @@ class TaskViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        user_projects = Project.objects.filter(
-            owner=self.request.user
-        ) | Project.objects.filter(members=self.request.user)
+        user_projects = Project.objects.filter(owner=self.request.user) | Project.objects.filter(
+            members=self.request.user
+        )
         return Task.objects.filter(project__in=user_projects)
 
     @action(
@@ -76,15 +76,11 @@ class TaskViewSet(viewsets.ModelViewSet):
         task = self.get_object()
         user_id = request.data.get("assigned_to")
         if not user_id:
-            return Response(
-                {"error": "assigned_to is required"}, status=status.HTTP_400_BAD_REQUEST
-            )
+            return Response({"error": "assigned_to is required"}, status=status.HTTP_400_BAD_REQUEST)
         try:
             user = User.objects.get(pk=user_id)
         except User.DoesNotExist:
-            return Response(
-                {"error": "User not found"}, status=status.HTTP_404_NOT_FOUND
-            )
+            return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
 
         project = task.project
         if not (user == project.owner or user in project.members.all()):
@@ -105,9 +101,7 @@ class DocumentViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated, IsProjectMemberOrReadOnly]
 
     def get_queryset(self):
-        projects = Project.objects.filter(
-            owner=self.request.user
-        ) | Project.objects.filter(members=self.request.user)
+        projects = Project.objects.filter(owner=self.request.user) | Project.objects.filter(members=self.request.user)
         return Document.objects.filter(project__in=projects)
 
     def perform_create(self, serializer):
@@ -120,12 +114,42 @@ class CommentViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-
-        projects = Project.objects.filter(
-            owner=self.request.user
-        ) | Project.objects.filter(members=self.request.user)
+        projects = Project.objects.filter(owner=self.request.user) | Project.objects.filter(members=self.request.user)
         tasks = Task.objects.filter(project__in=projects)
         return Comment.objects.filter(Q(project__in=projects) | Q(task__in=tasks)).distinct()
 
     def perform_create(self, serializer):
-        serializer.save(autor=self.request.user)
+        serializer.save(author=self.request.user)
+
+
+class TimelineViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = TimelineEventSerializer
+    permission_classes = [permissions.IsAuthenticated, IsProjectMemberOrReadOnly]
+
+    def get_queryset(self):
+        project_id = self.request.query_params.get("project")
+        user = self.request.user
+        projects = Project.objects.filter(owner=user) | Project.objects.filter(members=user)
+        qs = TimelineEvent.objects.filter(project__in=projects)
+        if project_id:
+            qs = qs.filter(project__id=project_id)
+        return qs.order_by("-created_at")
+
+
+class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = NotificationSerializer
+    permission_classes = [permissions.IsAuthenticated, IsProjectMemberOrReadOnly]
+
+    def get_queryset(self):
+        return Notification.objects.filter(recipient=self.request.user).order_by("-created_at")
+
+    @action(detail=True, methods=["put"], url_path="mark_read")
+    def mark_read(self, request, pk=None):
+        try:
+            notif = self.get_object()
+            if notif.recipient != request.user:
+                return Response({"detail": "Not allowed"}, status=status.HTTP_403_FORBIDDEN)
+            notif.mark_read()
+            return Response({"detail": "successfully marked as read"}, status=status.HTTP_200_OK)
+        except Notification.DoesNotExist:
+            return Response(status=status.HTTP_404_NOT_FOUND)
